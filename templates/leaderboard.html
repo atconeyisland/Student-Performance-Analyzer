@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Leaderboard{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Leaderboard</h1>
+    <p class="page-subtitle">Top performers and department rankings</p>
+  </div>
+</div>
+
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Top 10 Performers</h3>
+    <div class="top-performers">
+      {% for s in top_performers %}
+      <div class="performer-row">
+        <span class="performer-rank">#{{ loop.index }}</span>
+        <div class="performer-info">
+          <span class="performer-name">{{ s.name }}</span>
+          <span class="performer-dept">{{ s.department }}</span>
+        </div>
+        <span class="grade-badge grade-{{ s.grade }}">{{ s.marks }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Department Rankings</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Department</th>
+          <th>Avg Marks</th>
+          <th>Students</th>
+          <th>Top Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in dept_leaderboard %}
+        <tr>
+          <td>#{{ loop.index }}</td>
+          <td>{{ row.department }}</td>
+          <td>{{ row.avg_marks }}</td>
+          <td>{{ row.student_count }}</td>
+          <td>{{ row.top_score }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Students{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>{% if search %}Search Results — {{ dept }}{% else %}All Students{% endif %}</h1>
+  <div class="header-actions">
+    <form method="GET" action="/students/search" style="display:inline-flex; gap:0.5rem;">
+      <input type="text" name="dept" placeholder="Search by department"
+             value="{{ dept or '' }}">
+      <button type="submit" class="btn-primary">Search</button>
+    </form>
+    <a href="/students/add" class="btn-primary">+ Add Student</a>
+  </div>
+</div>
+
+{% if students %}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>ID</th><th>Name</th><th>Department</th>
+      <th>Marks</th><th>Grade</th><th>Enrolled</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in students %}
+    <tr>
+      <td>{{ s.id }}</td>
+      <td>{{ s.name }}</td>
+      <td>{{ s.department }}</td>
+      <td>{{ s.marks }}</td>
+      <td><span class="grade-badge grade-{{ s.grade }}">{{ s.grade }}</span></td>
+      <td>{{ s.enrolled_at.strftime('%d %b %Y') }}</td>
+      <td>
+        <a href="/students/update/{{ s.id }}" class="btn-sm btn-edit">Edit</a>
+        {% if session.role == 'admin' %}
+        <form method="POST" action="/students/delete/{{ s.id }}" style="display:inline"
+              onsubmit="return confirm('Delete {{ s.name }}? This cannot be undone.')">
+          <button type="submit" class="btn-sm btn-delete">Delete</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="empty-msg">No students found.</p>
+{% endif %}
+
+{% endblock %}

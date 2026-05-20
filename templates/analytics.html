@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Analytics</h1>
+    <p class="page-subtitle">Marks distribution and department performance</p>
+  </div>
+</div>
+
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Marks Distribution</h3>
+    <div class="table-wrapper" style="box-shadow:none;">
+      <table class="data-table">
+        <thead>
+          <tr><th>Grade Band</th><th>Count</th><th>Percentage</th></tr>
+        </thead>
+        <tbody>
+          {% for row in distribution %}
+          <tr>
+            <td>{{ row.grade_band }}</td>
+            <td>{{ row.count }}</td>
+            <td>
+              <div class="progress-bar-wrap">
+                <div class="progress-bar" style="width: {{ row.percentage }}%"></div>
+                <span>{{ row.percentage }}%</span>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Department Summary</h3>
+    <div class="table-wrapper" style="box-shadow:none;">
+      <table class="data-table">
+        <thead>
+          <tr><th>Department</th><th>Students</th><th>Avg</th><th>Highest</th><th>Lowest</th></tr>
+        </thead>
+        <tbody>
+          {% for row in dept_summary %}
+          <tr>
+            <td>{{ row.department }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.avg_marks }}</td>
+            <td>{{ row.highest }}</td>
+            <td>{{ row.lowest }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

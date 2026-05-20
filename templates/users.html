@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>User Management</h1>
+    <p class="page-subtitle">Manage all application users</p>
+  </div>
+  <div class="header-actions">
+    <form method="POST" action="/users/create-mysql-users"
+          onsubmit="return confirm('Create MySQL application users?')">
+      <button type="submit" class="btn-secondary">Create MySQL Users</button>
+    </form>
+    <a href="{{ url_for('create_user') }}" class="btn-primary">+ New User</a>
+  </div>
+</div>
+
+<div class="table-wrapper">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Username</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Created</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td>
+          <span class="badge
+            {% if u.role == 'admin' %}badge-admin
+            {% elif u.role == 'faculty' %}badge-faculty
+            {% else %}badge-student{% endif %}">
+            {{ u.role }}
+          </span>
+        </td>
+        <td>
+          <span class="status-badge {% if u.is_active %}status-active{% else %}status-inactive{% endif %}">
+            {{ 'Active' if u.is_active else 'Inactive' }}
+          </span>
+        </td>
+        <td>{{ u.created_at.strftime('%d %b %Y') }}</td>
+        <td>
+          {% if u.id != session.user_id %}
+          <form method="POST" action="/users/toggle/{{ u.id }}" style="display:inline">
+            <button type="submit" class="btn-sm {% if u.is_active %}btn-delete{% else %}btn-edit{% endif %}">
+              {{ 'Disable' if u.is_active else 'Enable' }}
+            </button>
+          </form>
+          {% else %}
+          <span style="color: var(--ink-muted); font-size:0.8rem;">You</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="page-subtitle">Welcome back, {{ session.username }}</p>
+  </div>
+</div>
+
+{% if stats and stats.total %}
+
+<!-- stat cards -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">Total Students</div>
+    <div class="stat-value">{{ stats.total }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Average Marks</div>
+    <div class="stat-value">{{ stats.avg_marks }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Highest Marks</div>
+    <div class="stat-value">{{ stats.highest }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Lowest Marks</div>
+    <div class="stat-value">{{ stats.lowest }}</div>
+  </div>
+</div>
+
+<!-- charts -->
+{% if session.role in ['admin', 'faculty'] %}
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Grade Distribution</h3>
+    <canvas id="gradeChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <h3>Department Average Marks</h3>
+    <canvas id="deptChart" height="220"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<!-- top 3 + leaderboard -->
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Top 3 Performers</h3>
+    {% if top3 %}
+    <div class="top-performers">
+      {% for s in top3 %}
+      <div class="performer-row">
+        <span class="performer-rank">#{{ loop.index }}</span>
+        <div class="performer-info">
+          <span class="performer-name">{{ s.name }}</span>
+          <span class="performer-dept">{{ s.department }}</span>
+        </div>
+        <span class="grade-badge grade-{{ s.grade }}">{{ s.marks }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="chart-card">
+    <h3>Department Leaderboard</h3>
+    {% if leaderboard %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Department</th>
+          <th>Avg Marks</th>
+          <th>Students</th>
+          <th>Top Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in leaderboard %}
+        <tr>
+          <td>#{{ loop.index }}</td>
+          <td>{{ row.department }}</td>
+          <td>{{ row.avg_marks }}</td>
+          <td>{{ row.student_count }}</td>
+          <td>{{ row.top_score }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+  <p class="empty-msg">No student data available yet.</p>
+{% endif %}
+
+<!-- Chart.js -->
+{% if session.role in ['admin', 'faculty'] and stats and stats.total %}
+<script>
+  const gradeData = {
+    labels: ['A', 'B', 'C', 'D', 'F'],
+    datasets: [{
+      data: [
+        {{ grades.A or 0 }},
+        {{ grades.B or 0 }},
+        {{ grades.C or 0 }},
+        {{ grades.D or 0 }},
+        {{ grades.F or 0 }}
+      ],
+      backgroundColor: ['#a8c5a0','#8ba7c7','#c5b8e8','#f0c89a','#e8a0a0'],
+      borderWidth: 0
+    }]
+  };
+
+  const deptLabels = [{% for d in dept_summary %}'{{ d.department }}',{% endfor %}];
+  const deptAvg    = [{% for d in dept_summary %}{{ d.avg_marks }},{% endfor %}];
+
+  new Chart(document.getElementById('gradeChart'), {
+    type: 'doughnut',
+    data: gradeData,
+    options: {
+      plugins: { legend: { position: 'bottom', labels: { font: { family: 'DM Sans' } } } },
+      cutout: '65%'
+    }
+  });
+
+  new Chart(document.getElementById('deptChart'), {
+    type: 'bar',
+    data: {
+      labels: deptLabels,
+      datasets: [{
+        label: 'Avg Marks',
+        data: deptAvg,
+        backgroundColor: ['#a8c5a0','#8ba7c7','#c5b8e8'],
+        borderRadius: 6,
+        borderWidth: 0
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          beginAtZero: true, max: 100,
+          grid: { color: '#f0ede8' },
+          ticks: { font: { family: 'DM Sans' } }
+        },
+        x: { grid: { display: false }, ticks: { font: { family: 'DM Sans' } } }
+      }
+    }
+  });
+</script>
+{% endif %}
+
+{% endblock %}

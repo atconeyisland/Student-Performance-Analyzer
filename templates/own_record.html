@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}My Record{% endblock %}
+{% block content %}
+
+<div class="form-card">
+  <h2>My Academic Record</h2>
+  {% if student %}
+  <table class="data-table">
+    <tr><th>Name</th>       <td>{{ student.name }}</td></tr>
+    <tr><th>Department</th> <td>{{ student.department }}</td></tr>
+    <tr><th>Marks</th>      <td>{{ student.marks }}</td></tr>
+    <tr><th>Grade</th>      <td><span class="grade-badge grade-{{ student.grade }}">{{ student.grade }}</span></td></tr>
+    <tr><th>Enrolled</th>   <td>{{ student.enrolled_at.strftime('%d %b %Y') }}</td></tr>
+  </table>
+  {% else %}
+    <p>No record found. Contact your admin.</p>
+  {% endif %}
+</div>
+
+{% endblock %}

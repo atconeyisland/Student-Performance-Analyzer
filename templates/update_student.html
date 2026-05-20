@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Update Student{% endblock %}
+{% block content %}
+
+<div class="form-card">
+  <h2>Update Student — {{ student.name }}</h2>
+  <form method="POST">
+    <div class="form-group">
+      <label>Department</label>
+      <select name="department">
+        <option value="CSE"   {% if student.department == 'CSE'   %}selected{% endif %}>CSE</option>
+        <option value="AIML"   {% if student.department == 'AIML'   %}selected{% endif %}>AIML</option>
+        <option value="CST" {% if student.department == 'CST' %}selected{% endif %}>CST</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Marks (0–100)</label>
+      <input type="number" name="marks" min="0" max="100"
+             value="{{ student.marks }}" required>
+    </div>
+    <button type="submit" class="btn-primary">Update</button>
+    <a href="/students" class="btn-secondary">Cancel</a>
+  </form>
+</div>
+
+{% endblock %}

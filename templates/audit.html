@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+
+<meta http-equiv="refresh" content="30">
+
+<div class="page-header">
+  <div>
+    <h1>Audit Log</h1>
+    <p class="page-subtitle">Last 20 events -- auto-refreshes every 30 seconds</p>
+  </div>
+</div>
+
+<div class="table-wrapper">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>User</th>
+        <th>Action</th>
+        <th>Details</th>
+        <th>Timestamp</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr class="audit-row audit-{{ log.action.split('_')[0] | lower }}">
+        <td>{{ log.id }}</td>
+        <td>{{ log.username or 'system' }}</td>
+        <td><span class="audit-action">{{ log.action }}</span></td>
+        <td style="font-size:0.82rem; color: var(--ink-soft);">{{ log.details }}</td>
+        <td style="font-size:0.82rem;">{{ log.timestamp.strftime('%d %b %Y, %H:%M:%S') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

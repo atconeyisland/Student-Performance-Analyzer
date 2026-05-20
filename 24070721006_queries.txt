@@ -1,0 +1,318 @@
+================================================================
+PRN_queries.txt -- All SQL Queries Used in the Project
+Student Performance Analyzer
+================================================================
+
+-- ================================================================
+-- SCHEMA
+-- ================================================================
+
+-- Creates the main database with case-insensitive Unicode collation
+CREATE DATABASE spa_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Stores all application users with hashed passwords and role-based access
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) UNIQUE COLLATE utf8mb4_unicode_ci NOT NULL,
+    password_hash CHAR(64) NOT NULL,
+    role ENUM('admin','faculty','student') NOT NULL,
+    is_active BOOLEAN DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Stores student academic records linked to their user account
+CREATE TABLE students (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    department VARCHAR(50) NOT NULL,
+    marks INT DEFAULT 0,
+    user_id INT,
+    enrolled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CHECK (marks BETWEEN 0 AND 100)
+);
+
+-- Stores every data-changing and login event for admin audit purposes
+CREATE TABLE audit_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT,
+    action VARCHAR(50) NOT NULL,
+    details TEXT,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- ================================================================
+-- VIEWS
+-- ================================================================
+
+-- Computes grade label per student using CASE; avoids repeated logic across queries
+CREATE VIEW v_student_grades AS
+SELECT s.*,
+    CASE
+        WHEN marks >= 90 THEN 'A'
+        WHEN marks >= 75 THEN 'B'
+        WHEN marks >= 60 THEN 'C'
+        WHEN marks >= 40 THEN 'D'
+        ELSE 'F'
+    END AS grade
+FROM students s;
+
+-- Aggregates department-wise stats using GROUP BY; used in analytics and Excel export
+CREATE VIEW v_dept_summary AS
+SELECT department,
+    COUNT(*) AS total,
+    ROUND(AVG(marks), 2) AS avg_marks,
+    MAX(marks) AS highest,
+    MIN(marks) AS lowest
+FROM students
+GROUP BY department;
+
+-- Returns top 10 students by marks descending with grade label; used in dashboard and leaderboard
+CREATE VIEW v_top_performers AS
+SELECT s.id, s.name, s.department, s.marks,
+    CASE
+        WHEN marks >= 90 THEN 'A'
+        WHEN marks >= 75 THEN 'B'
+        WHEN marks >= 60 THEN 'C'
+        WHEN marks >= 40 THEN 'D'
+        ELSE 'F'
+    END AS grade
+FROM students s
+ORDER BY marks DESC
+LIMIT 10;
+
+-- ================================================================
+-- STORED PROCEDURES
+-- ================================================================
+
+-- Returns departments ranked by average marks descending; used in dashboard leaderboard
+DELIMITER //
+CREATE PROCEDURE GetDeptLeaderboard()
+BEGIN
+    SELECT department,
+        ROUND(AVG(marks), 2) AS avg_marks,
+        COUNT(*) AS student_count,
+        MAX(marks) AS top_score
+    FROM students
+    GROUP BY department
+    ORDER BY avg_marks DESC;
+END //
+
+-- Returns full student report with grade label ordered by dept then marks; used in Excel export
+CREATE PROCEDURE GetFullStudentReport()
+BEGIN
+    SELECT s.id, s.name, s.department, s.marks,
+        CASE
+            WHEN marks >= 90 THEN 'A'
+            WHEN marks >= 75 THEN 'B'
+            WHEN marks >= 60 THEN 'C'
+            WHEN marks >= 40 THEN 'D'
+            ELSE 'F'
+        END AS grade,
+        s.enrolled_at
+    FROM students s
+    ORDER BY s.department, s.marks DESC;
+END //
+DELIMITER ;
+
+-- ================================================================
+-- TRIGGERS
+-- ================================================================
+
+-- Auto-writes audit entry when a student is deleted; fires at DB level regardless of app code
+CREATE TRIGGER after_student_delete
+AFTER DELETE ON students
+FOR EACH ROW
+INSERT INTO audit_log(user_id, action, details)
+VALUES (OLD.user_id, 'DELETE_STUDENT',
+        CONCAT('Deleted student: ', OLD.name, ' | Dept: ', OLD.department,
+               ' | Marks: ', OLD.marks));
+
+-- ================================================================
+-- GRANTS
+-- ================================================================
+
+-- Creates admin-level MySQL app user with full DML access
+CREATE USER IF NOT EXISTS 'spa_admin'@'localhost' IDENTIFIED BY 'admin_pass';
+GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,DROP ON spa_db.* TO 'spa_admin'@'localhost';
+
+-- Creates faculty-level MySQL app user with no delete or user management access
+CREATE USER IF NOT EXISTS 'spa_faculty'@'localhost' IDENTIFIED BY 'faculty_pass';
+GRANT SELECT,INSERT,UPDATE ON spa_db.students TO 'spa_faculty'@'localhost';
+GRANT SELECT ON spa_db.users TO 'spa_faculty'@'localhost';
+GRANT INSERT ON spa_db.audit_log TO 'spa_faculty'@'localhost';
+
+-- Creates student-level MySQL app user with read-only access
+CREATE USER IF NOT EXISTS 'spa_student'@'localhost' IDENTIFIED BY 'student_pass';
+GRANT SELECT ON spa_db.students TO 'spa_student'@'localhost';
+GRANT SELECT ON spa_db.users TO 'spa_student'@'localhost';
+
+FLUSH PRIVILEGES;
+
+-- ================================================================
+-- AUTH
+-- ================================================================
+
+-- Fetches user by username; collation on column handles case-insensitive match at DB level
+SELECT * FROM users WHERE username = %s;
+
+-- Inserts audit entry on every login attempt whether success or failure
+INSERT INTO audit_log (user_id, action, details) VALUES (%s, %s, %s);
+
+-- Fetches student_id linked to a user; stored in session for student role access control
+SELECT id FROM students WHERE user_id = %s;
+
+-- ================================================================
+-- STUDENT CRUD
+-- ================================================================
+
+-- Fetches all students with computed grade column from view; sorted by ID
+SELECT * FROM v_student_grades ORDER BY id;
+
+-- Inserts a new student record with parameterized values; never uses string formatting
+INSERT INTO students (name, department, marks) VALUES (%s, %s, %s);
+
+-- Case-insensitive department search relying on utf8mb4_unicode_ci collation
+SELECT * FROM v_student_grades WHERE department = %s ORDER BY id;
+
+-- Fetches single student record for pre-filling the update form
+SELECT * FROM students WHERE id = %s;
+
+-- Updates department and marks for a given student ID
+UPDATE students SET department = %s, marks = %s WHERE id = %s;
+
+-- Deletes a student record; trigger fires automatically to write audit entry
+DELETE FROM students WHERE id = %s;
+
+-- Fetches only the student record linked to the logged-in user; enforces own-record access
+SELECT * FROM v_student_grades WHERE user_id = %s;
+
+-- ================================================================
+-- ANALYTICS
+-- ================================================================
+
+-- Computes overall stats in a single aggregation query; avoids multiple round trips
+SELECT
+    COUNT(*)            AS total,
+    ROUND(AVG(marks),1) AS avg_marks,
+    MAX(marks)          AS highest,
+    MIN(marks)          AS lowest
+FROM students;
+
+-- Computes grade distribution using CASE inside SUM; avoids multiple subqueries
+SELECT
+    SUM(CASE WHEN marks >= 90 THEN 1 ELSE 0 END) AS A,
+    SUM(CASE WHEN marks BETWEEN 75 AND 89 THEN 1 ELSE 0 END) AS B,
+    SUM(CASE WHEN marks BETWEEN 60 AND 74 THEN 1 ELSE 0 END) AS C,
+    SUM(CASE WHEN marks BETWEEN 40 AND 59 THEN 1 ELSE 0 END) AS D,
+    SUM(CASE WHEN marks < 40 THEN 1 ELSE 0 END) AS F
+FROM students;
+
+-- Fetches top 3 performers from view; used in dashboard highlight cards
+SELECT * FROM v_top_performers LIMIT 3;
+
+-- Calls stored procedure for dept leaderboard; computation happens server-side in MySQL
+CALL GetDeptLeaderboard();
+
+-- Fetches dept summary from view for bar chart data
+SELECT * FROM v_dept_summary;
+
+-- Fetches full dept summary ordered by avg marks for analytics page
+SELECT * FROM v_dept_summary ORDER BY avg_marks DESC;
+
+-- Computes grade band distribution with percentage using subquery for total count
+SELECT
+    CASE
+        WHEN marks >= 90 THEN 'A (90-100)'
+        WHEN marks >= 75 THEN 'B (75-89)'
+        WHEN marks >= 60 THEN 'C (60-74)'
+        WHEN marks >= 40 THEN 'D (40-59)'
+        ELSE 'F (below 40)'
+    END AS grade_band,
+    COUNT(*) AS count,
+    ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM students), 1) AS percentage
+FROM students
+GROUP BY grade_band
+ORDER BY MIN(marks) DESC;
+
+-- ================================================================
+-- EXPORT
+-- ================================================================
+
+-- Fetches only above-average students using subquery for average; used in CSV export
+SELECT s.id, s.name, s.department, s.marks,
+    CASE
+        WHEN marks >= 90 THEN 'A'
+        WHEN marks >= 75 THEN 'B'
+        WHEN marks >= 60 THEN 'C'
+        WHEN marks >= 40 THEN 'D'
+        ELSE 'F'
+    END AS grade
+FROM students s
+WHERE marks > (SELECT AVG(marks) FROM students)
+ORDER BY marks DESC;
+
+-- Calls stored procedure to get full student data for Excel export sheets
+CALL GetFullStudentReport();
+
+-- ================================================================
+-- USER MANAGEMENT
+-- ================================================================
+
+-- Fetches all users excluding password hash; sorted by creation date descending
+SELECT id, username, role, is_active, created_at
+FROM users
+ORDER BY created_at DESC;
+
+-- Inserts new user with pre-hashed password; plain text never touches the database
+INSERT INTO users (username, password_hash, role) VALUES (%s, %s, %s);
+
+-- Inserts student record atomically with user creation inside a transaction
+INSERT INTO students (name, department, marks, user_id) VALUES (%s, %s, %s, %s);
+
+-- Fetches current active status before toggling
+SELECT username, is_active FROM users WHERE id = %s;
+
+-- Flips is_active between 0 and 1 to disable or re-enable a user account
+UPDATE users SET is_active = %s WHERE id = %s;
+
+-- ================================================================
+-- AUDIT LOG
+-- ================================================================
+
+-- Fetches last 20 audit entries with username via LEFT JOIN; LEFT JOIN preserves deleted users
+SELECT a.id, u.username, a.action, a.details, a.timestamp
+FROM audit_log a
+LEFT JOIN users u ON a.user_id = u.id
+ORDER BY a.timestamp DESC
+LIMIT 20;
+
+-- ================================================================
+-- SAMPLE DATA
+-- ================================================================
+
+-- Inserts sample users with SHA2 hashing done at DB level for readability
+INSERT INTO users (username, password_hash, role) VALUES
+('adminDinesh',  SHA2('Dinesh@123', 256), 'admin'),
+('facultyPriya', SHA2('Priya@456', 256), 'faculty'),
+('facultyRohit', SHA2('Rohit@456', 256), 'faculty'),
+('arjun_cse',     SHA2('Arjun@789', 256), 'student'),
+('sneha_aiml',     SHA2('Sneha@789', 256), 'student'),
+('karan_cst',   SHA2('Karan@789', 256), 'student'),
+('meera_cse',     SHA2('Meera@789', 256), 'student'),
+('rahul_aiml',     SHA2('Rahul@789', 256), 'student'),
+('zoya_cst',    SHA2('Zoya@789', 256), 'student'),
+('vivek_cse',     SHA2('Vivek@789', 256), 'student'),
+('pooja_cst',   SHA2('Pooja@789', 256), 'student');
+
+-- Inserts sample students spread across departments and all grade bands for chart variety
+INSERT INTO students (name, department, marks, user_id) VALUES
+('Arjun Malhotra',   'CSE',   95, 4),
+('Sneha Iyer',       'AIML',   82, 5),
+('Karan Desai',      'CST', 67, 6),
+('Meera Nambiar',    'CSE',   78, 7),
+('Rahul Bhosale',    'AIML',   45, 8),
+('Zoya Siddiqui',    'CST', 92, 9),
+('Vivek Krishnan',   'CSE',   35, 10),
+('Pooja Patwardhan', 'CST', 61, 11);

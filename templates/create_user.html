@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Create User{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Create New User</h1>
+    <p class="page-subtitle">Add a new admin, faculty, or student account</p>
+  </div>
+</div>
+
+<div class="form-card">
+  <h2>User Details</h2>
+  <form method="POST" action="/users/create">
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" name="username" placeholder="e.g. facultyAmit" required>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" name="password" required>
+    </div>
+    <div class="form-group">
+      <label>Role</label>
+      <select name="role" id="roleSelect" onchange="toggleStudentFields()">
+        <option value="admin">Admin</option>
+        <option value="faculty">Faculty</option>
+        <option value="student">Student</option>
+      </select>
+    </div>
+
+    <div id="studentFields" style="display:none">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" name="name" placeholder="e.g. Amit Sharma">
+      </div>
+      <div class="form-group">
+        <label>Department</label>
+        <select name="department">
+          <option value="CS">CS</option>
+          <option value="IT">IT</option>
+          <option value="ENTC">ENTC</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">Create User</button>
+      <a href="{{ url_for('list_users') }}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+function toggleStudentFields() {
+  const role   = document.getElementById('roleSelect').value;
+  const fields = document.getElementById('studentFields');
+  fields.style.display = role === 'student' ? 'block' : 'none';
+}
+</script>
+
+{% endblock %}
